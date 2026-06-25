@@ -1,0 +1,10 @@
+# Airflow runtime
+logs/
+config/airflow.cfg
+plugins/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Local data / secrets
+*.local
+.DS_Store

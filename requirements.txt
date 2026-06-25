@@ -1,0 +1,5 @@
+apache-airflow-providers-common-io==1.6.4
+apache-airflow-providers-amazon[s3fs]
+apache-airflow-providers-ssh
+apache-airflow-providers-postgres
+structlog>=24.1.0
