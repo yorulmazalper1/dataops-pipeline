@@ -6,14 +6,15 @@ Airflow SSHOperator). The code is delivered to spark_client by git-sync
 (no manual copy).
 
 Flow:
-  RustFS (s3a://dataops-bronze/raw/dirty_store_transactions.csv)
+  RustFS (object storage)  --boto3 download-->  local CSV
     -> PySpark cleaning
     -> PostgreSQL (traindb.public.clean_data_transactions, full load / overwrite)
 
-spark-submit packages required (passed from the DAG):
-  org.apache.hadoop:hadoop-aws:3.3.4   (read from RustFS via s3a)
-  org.postgresql:postgresql:42.7.3     (JDBC writer)
+The object is read from RustFS with boto3 (S3 GET), which is fully compatible
+with RustFS. spark-submit only needs the PostgreSQL JDBC jar:
+  --packages org.postgresql:postgresql:42.7.3
 """
+import boto3
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
@@ -21,7 +22,9 @@ from pyspark.sql import functions as F
 RUSTFS_ENDPOINT = "http://rustfs:9000"
 ACCESS_KEY = "dataops"
 SECRET_KEY = "Ankara06"
-SRC = "s3a://dataops-bronze/raw/dirty_store_transactions.csv"
+BUCKET = "dataops-bronze"
+SRC_KEY = "raw/dirty_store_transactions.csv"
+LOCAL_PATH = "/tmp/dirty_store_transactions.csv"
 
 # ---- Sink (PostgreSQL) ----
 PG_URL = "jdbc:postgresql://postgres:5432/traindb"
@@ -35,20 +38,16 @@ MONEY_COLS = ["mrp", "cp", "discount", "sp"]
 TEXT_COLS = ["store_id", "store_location", "product_category", "product_id"]
 
 
-def build_spark():
-    return (
-        SparkSession.builder.appName("clean_store_transactions")
-        .config("spark.hadoop.fs.s3a.endpoint", RUSTFS_ENDPOINT)
-        .config("spark.hadoop.fs.s3a.access.key", ACCESS_KEY)
-        .config("spark.hadoop.fs.s3a.secret.key", SECRET_KEY)
-        .config("spark.hadoop.fs.s3a.path.style.access", "true")
-        .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
-        .config(
-            "spark.hadoop.fs.s3a.aws.credentials.provider",
-            "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider",
-        )
-        .getOrCreate()
+def download_from_object_storage():
+    """Read the raw object from RustFS (S3 GET) to a local file."""
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=RUSTFS_ENDPOINT,
+        aws_access_key_id=ACCESS_KEY,
+        aws_secret_access_key=SECRET_KEY,
     )
+    s3.download_file(BUCKET, SRC_KEY, LOCAL_PATH)
+    print(f"Downloaded s3://{BUCKET}/{SRC_KEY} -> {LOCAL_PATH}")
 
 
 def clean(df):
@@ -90,10 +89,12 @@ def clean(df):
 
 
 def main():
-    spark = build_spark()
+    download_from_object_storage()
+
+    spark = SparkSession.builder.appName("clean_store_transactions").getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
 
-    raw = spark.read.csv(SRC, header=True, inferSchema=False)
+    raw = spark.read.csv(f"file://{LOCAL_PATH}", header=True, inferSchema=False)
     print(f"RAW rows:   {raw.count()}")
 
     clean_df = clean(raw)

@@ -16,7 +16,7 @@ x-airflow-common:
     AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
     AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Istanbul
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: 'http://airflow-apiserver:8080/execution/'
-    AIRFLOW__CORE__TEST_CONNECTION: 'true'
+    AIRFLOW__CORE__TEST_CONNECTION: 'Enabled'
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
     # DAGs are NOT mounted from the host. They arrive ONLY via the git-sync container,
     # which pulls the repo's main branch into the shared "dags-repo" volume (CI).
@@ -188,6 +188,7 @@ services:
       - |
         apt update && \
         apt install openssh-server sudo sshpass git -y && \
+        pip install boto3 && \
         useradd -rm -d /home/ssh_train -s /bin/bash -g root -G sudo -u 1000 ssh_train && \
         echo 'ssh_train:Ankara06' | chpasswd && \
         service ssh start && \

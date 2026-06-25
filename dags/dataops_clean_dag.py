@@ -18,10 +18,10 @@ from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 # PySpark app path inside spark_client (delivered by git-sync into /opt/dataops-repo).
 SPARK_APP = "/opt/dataops-repo/current/dataops_demo/clean_store_transactions.py"
 
-# spark-submit with the jars needed to read RustFS (s3a) and write PostgreSQL (jdbc).
+# spark-submit with the PostgreSQL JDBC jar (RustFS is read via boto3 in the app).
 SUBMIT_CMD = (
     "/opt/spark/bin/spark-submit "
-    "--packages org.apache.hadoop:hadoop-aws:3.3.4,org.postgresql:postgresql:42.7.3 "
+    "--packages org.postgresql:postgresql:42.7.3 "
     f"{SPARK_APP}"
 )
 
